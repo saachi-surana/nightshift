@@ -2,7 +2,7 @@
 
 **16,179 generations** of 128 creatures in 6.35 hours of evolution (target: 5,000). Alongside them, 15,600 generations of predators evolved; those are not in the total.
 
-To watch: `npm run dev`, then open the address it prints. Add `?gen=10050` to see the best hiding clip.
+To watch: run `npm run dev` in this folder. It opens the viewer in your browser. Add `?gen=10050` to the address for the best hiding clip.
 
 ## Results on 20 held-out worlds
 
