@@ -34,7 +34,7 @@ Choices made alone overnight, newest section last.
 - **Bug found 5 minutes into the run:** comparing with an initial best of `-Infinity` produced NaN, so improvements and records were never registered and the "flat fitness" fallback fired at generation 170 while fitness was rising. Fixed, regression test added, run restarted from generation 0.
 
 ## M4: viewer
-- Canvas 2D. The fitness chart, scrubber and family tree share one time axis. Stage widths follow the square root of their length so a short stage stays readable.
+- Canvas 2D. The fitness chart, scrubber and family tree share one time axis. Stage widths grow slowly with length (power 0.3) so short stages stay readable. The arms race is its own section because faster predators make its scores not comparable with the hide stage.
 - Replays are all filmed in one fixed world per stage (its own seeds, used for nothing else), so any two generations can be compared and the generation 0 ghost runs on the same ground.
 
 ## Hide stage: it passed by running, not hiding

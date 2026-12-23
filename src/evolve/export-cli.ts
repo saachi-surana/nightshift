@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { STAGES, type Stage } from '../sim/types.ts';
-import type { Body, NightIndex, Replay, ReplayInfo } from '../viewer/format.ts';
+import type { Body, NightIndex, Phase, Replay, ReplayInfo } from '../viewer/format.ts';
 import type { Champion } from './runner.ts';
 
 /** Copies a run's recordings into public/data and writes the index the viewer reads. Changes no numbers. */
@@ -31,16 +31,18 @@ for (const f of readdirSync(join(dir, 'replays')).filter((x) => x.endsWith('.jso
   replays.push({ file: f, gen: r.gen, id: r.id, stage: r.stage, species: r.species, fitness: r.fitness, tags: r.tags, result: r.result });
 }
 
-const stages = STAGES.flatMap((stage) => {
-  const own = metrics.filter((m) => m.stage === stage);
+const phaseOf = (m: Metric): Phase => (m.coevolving ? 'race' : m.stage);
+const stages = ([...STAGES, 'race'] as const).flatMap((phase) => {
+  const own = metrics.filter((m) => phaseOf(m) === phase);
+  const stage: Stage = phase === 'race' ? 'hide' : phase;
   if (!own.length) return [];
-  const end = events.find((e) => e.kind === 'stage-end' && e.stage === stage);
-  return [{ stage, from: own[0]!.gen, to: own.at(-1)!.gen, reason: (end?.reason as string | undefined) ?? null, endGen: end?.gen ?? null }];
+  const end = events.find((e) => e.kind === 'stage-end' && e.stage === phase);
+  return [{ stage, phase, from: own[0]!.gen, to: own.at(-1)!.gen, reason: (end?.reason as string | undefined) ?? null, endGen: end?.gen ?? null }];
 });
 
 // chart: at most ~400 points per stage; each keeps the true maximum of its bucket
-const chart = stages.map(({ stage }) => {
-  const own = metrics.filter((m) => m.stage === stage);
+const chart = stages.map(({ phase }) => {
+  const own = metrics.filter((m) => phaseOf(m) === phase);
   const size = Math.max(1, Math.ceil(own.length / 400));
   const pts: [number, number, number][] = [];
   for (let i = 0; i < own.length; i += size) {
@@ -48,7 +50,7 @@ const chart = stages.map(({ stage }) => {
     const top = b.reduce((a, c) => (c.best > a.best ? c : a));
     pts.push([top.gen, +top.best.toFixed(2), +(b.reduce((s, c) => s + c.mean, 0) / b.length).toFixed(2)]);
   }
-  return { stage, points: pts };
+  return { points: pts };
 });
 
 const final = json<Champion>('champions/final.json');

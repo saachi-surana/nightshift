@@ -305,13 +305,14 @@ export class SceneView {
     let u = 0;
     ctx.font = `${w < 600 ? 12 : 14}px 'Alegreya Sans', sans-serif`;
     ctx.textAlign = 'center';
-    for (const [name, list] of groups) {
+    const stagger = w < 600 && groups.length > 5; // neighbouring labels would touch on a phone
+    groups.forEach(([name, list], at) => {
       const span = Math.max(list.length, 2.4);
       list.forEach((q, n) => place.set(q, [left + ((u + (span - list.length) / 2 + n + 0.5) / cells) * width, top]));
       ctx.fillStyle = 'rgba(170,200,190,0.8)';
-      ctx.fillText(name, left + ((u + span / 2) / cells) * width, top - 11);
+      ctx.fillText(name, left + ((u + span / 2) / cells) * width, top - 11 - (stagger && at % 2 ? 13 : 0));
       u += span + 1;
-    }
+    });
     const hid = (q: number): Pt => [left + width * (0.12 + (0.76 * (q + 0.5)) / nh), (top + bottom) / 2 + (q % 2 ? 9 : -9)];
     const out = (q: number): Pt => [w / 2 + (joints.indexOf(q) - (joints.length - 1) / 2) * Math.min(60, (width * 0.6) / joints.length), bottom];
     const link = (a: Pt, b: Pt, v: number): void => {

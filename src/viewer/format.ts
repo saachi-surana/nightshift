@@ -30,14 +30,16 @@ export interface Replay {
 export type ReplayInfo = Pick<Replay, 'gen' | 'id' | 'stage' | 'species' | 'fitness' | 'tags' | 'result'> & { file: string };
 /** [slot, parent, half length, half height, attach, rest angle] per segment */
 export type Body = [number, number, number, number, number, number][];
+/** the arms race is the hide world again, with evolving and faster predators */
+export type Phase = Stage | 'race';
 export interface NightIndex {
   run: string;
   generations: number;
   finished: boolean;
   seconds: number;
-  stages: { stage: Stage; from: number; to: number; reason: string | null; endGen: number | null }[];
+  stages: { stage: Stage; phase: Phase; from: number; to: number; reason: string | null; endGen: number | null }[];
   /** [generation, best, mean] */
-  chart: { stage: Stage; points: [number, number, number][] }[];
+  chart: { points: [number, number, number][] }[];
   replays: ReplayInfo[];
   scenes: Record<Stage, SceneData>;
   tree: {
@@ -51,5 +53,5 @@ export interface NightIndex {
   evaluation: null | Partial<Record<Stage, {
     champion: string; baseline: string; passed: boolean;
     reports: Record<string, { medianDistance: number; meanFood: number; meanSurvival: number; caught: number; trials: number }>;
-  }>>;
+  }> & { race: { speed: number; ruleSpeed: number; rows: Record<string, { medianDistance: number; meanFood: number; meanSurvival: number; caught: number; trials: number; meanHiddenShare: number }> } }>;
 }

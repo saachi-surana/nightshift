@@ -1,9 +1,9 @@
-import type { Body, NightIndex, ReplayInfo } from './format.ts';
+import type { Body, NightIndex, Phase, ReplayInfo } from './format.ts';
 import { speciesHue } from './scene.ts';
 
 const PAD = 9; // half the slider thumb, so the needle and the thumb line up
-const UNIT = { walk: 'm, minus effort', hunt: 'fireflies eaten', hide: 'seconds alive + fireflies' } as const;
-const NAME = { walk: 'Walk', hunt: 'Hunt', hide: 'Hide' } as const;
+const UNIT = { walk: 'm, minus effort', hunt: 'fireflies eaten', hide: 'seconds alive + fireflies', race: 'seconds alive + fireflies' } as const;
+const NAME = { walk: 'Walk', hunt: 'Hunt', hide: 'Hide', race: 'Arms race' } as const;
 const NS = 'http://www.w3.org/2000/svg';
 
 function el(tag: string, attrs: Record<string, string | number>, parent?: Element, text?: string): SVGElement {
@@ -18,17 +18,17 @@ export interface Axis {
   /** generation to 0..1, and back */
   to: (gen: number) => number;
   from: (u: number) => number;
-  bands: { stage: 'walk' | 'hunt' | 'hide'; from: number; to: number; a: number; b: number }[];
+  bands: { stage: Phase; from: number; to: number; a: number; b: number }[];
 }
 
-/** Stage widths follow the square root of their length, so a short stage is still readable. */
+/** Stage widths grow slowly with their length (power 0.3), so a short stage is still readable. */
 export function makeAxis(d: NightIndex): Axis {
-  const size = d.stages.map((s) => Math.sqrt(s.to - s.from + 1));
+  const size = d.stages.map((s) => (s.to - s.from + 1) ** 0.3);
   const total = size.reduce((a, b) => a + b, 0);
   let a = 0;
   const bands = d.stages.map((s, i) => {
     const b = a + size[i]! / total;
-    const band = { stage: s.stage, from: s.from, to: s.to + 1, a, b };
+    const band = { stage: s.phase, from: s.from, to: s.to + 1, a, b };
     a = b;
     return band;
   });
@@ -76,7 +76,7 @@ export class Timeline {
       if (i) el('line', { x1: x0, x2: x0, y1: 4, y2: H, stroke: '#1d5550' }, svg);
       const lx = x0 + (i ? 8 : 0);
       el('text', { x: lx, y: 18, class: 'stage-name' }, svg, NAME[b.stage]);
-      const pts = this.d.chart.find((c) => c.stage === b.stage)!.points;
+      const pts = this.d.chart[i]!.points;
       const hi = Math.max(1, ...pts.map((p) => p[1]));
       if (x1 - x0 > 120) el('text', { x: lx, y: 38 }, svg, x1 - x0 > 230 ? `best ${hi.toFixed(1)} ${UNIT[b.stage]}` : `best ${hi.toFixed(1)}`);
       const y = (v: number): number => bottom - (Math.max(0, v) / hi) * (bottom - top);

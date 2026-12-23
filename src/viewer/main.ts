@@ -14,15 +14,16 @@ const TOUR_CLIPS = 36;
 const TOUR_RATE = 1.5;
 const LIMIT = { walk: 10, hunt: 20, hide: 20 } as const;
 
-function story(r: ReplayInfo): string {
+function story(r: ReplayInfo, race: boolean): string {
   const { distance, food, survival, caught, disqualified } = r.result;
   if (disqualified) return 'This trial was disqualified by the physics checks.';
   const flies = food === 1 ? '1 firefly' : `${food} fireflies`;
   if (r.stage === 'walk') return `Learning to walk. It travels ${distance.toFixed(1)} m in ${LIMIT.walk} seconds.`;
   if (r.stage === 'hunt') return `Learning to hunt. It catches ${flies} in ${LIMIT.hunt} seconds.`;
+  const intro = race ? 'The predators evolve too.' : 'Learning to hide.';
   return caught
-    ? `Learning to hide. It eats ${flies} and is caught after ${survival.toFixed(1)} seconds.`
-    : `Learning to hide. It eats ${flies} and survives all ${LIMIT.hide} seconds.`;
+    ? `${intro} It eats ${flies} and is caught after ${survival.toFixed(1)} seconds.`
+    : `${intro} It eats ${flies} and survives all ${LIMIT.hide} seconds.`;
 }
 
 async function start(d: NightIndex): Promise<void> {
@@ -46,6 +47,7 @@ async function start(d: NightIndex): Promise<void> {
     void show(at);
   });
 
+  const raceFrom = d.stages.find((s) => s.phase === 'race')?.from ?? Infinity;
   function nearest(gen: number): number {
     let best = 0;
     list.forEach((r, i) => { if (Math.abs(r.gen - gen) <= Math.abs(list[best]!.gen - gen)) best = i; });
@@ -69,8 +71,8 @@ async function start(d: NightIndex): Promise<void> {
       hold = 0;
       view.cut(f, 0);
       $('title').textContent = `Generation ${num(r.gen)}`;
-      $('story').textContent = story(r);
-      $('scene').setAttribute('aria-label', `Generation ${r.gen}. ${story(r)}`);
+      $('story').textContent = story(r, r.gen >= raceFrom);
+      $('scene').setAttribute('aria-label', `Generation ${r.gen}. ${story(r, r.gen >= raceFrom)}`);
       paint(0, 0);
     } catch {
       if (mine === request) $('story').textContent = 'This recording did not load. Reload the page to try again.';
@@ -88,7 +90,7 @@ async function start(d: NightIndex): Promise<void> {
   function startTour(): void {
     // evenly spaced along the timeline, plus the first recording of each stage and the final champion
     const picks = new Set<number>([0, list.length - 1]);
-    for (const s of d.stages) picks.add(list.findIndex((r) => r.stage === s.stage));
+    for (const s of d.stages) picks.add(list.findIndex((r) => r.gen >= s.from));
     for (let k = 0; k < TOUR_CLIPS; k++) picks.add(nearest(timeline.axis.from(k / (TOUR_CLIPS - 1))));
     const clips = [...picks].sort((a, b) => a - b);
     tour = { clips, at: 0, left: TOUR_SECONDS / clips.length };
@@ -213,6 +215,11 @@ function results(d: NightIndex): void {
     add('th', text[s].name, row).setAttribute('scope', 'row');
     [value(e.champion), `${value(e.baseline)}, ${text[s].base}`, `${text[s].goal}: ${e.passed ? 'met' : 'not met'}`]
       .forEach((t, i) => add('td', t, row).setAttribute('data-label', cols[i + 1]!));
+  }
+  const race = d.evaluation.race;
+  if (race) {
+    const s = (n: string): string => `${race.rows[n]!.meanSurvival.toFixed(1)} s`;
+    add('p', `The hiding champion met its goal mostly by outrunning the predator, so in the arms race predators were kept faster than their prey. Against those faster predators (${race.speed.toFixed(1)} m/s) the hunting champion lasts ${s('hunt')}, the hiding champion ${s('hide')} and the final champion ${s('final')}. With its sense of cover switched off, the final champion lasts ${s('final, cover sense off')}.`).style.marginTop = '1rem';
   }
 }
 
