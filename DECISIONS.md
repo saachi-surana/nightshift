@@ -15,3 +15,18 @@ Choices made alone overnight, newest section last.
 - **Boulders sit in front of the scene.** Creatures walk behind them and are not blocked physically; the boulder only blocks sight. The predator cannot see or catch prey while a boulder is on the line between them.
 - **Predator** is a gliding point on the ground, not a physics body. It starts 6 to 8 m away. View range 14 m, reach 0.8 m, any visible segment gives the prey away.
 - Non-finite motor commands are disqualified explicitly: Rapier silently clamps NaN, which the test caught.
+
+## M2: evolution
+- **Fitness:** walk = metres minus 0.001 x joint work per kg. Hunt = food + 0.5 x progress toward the next one. Hide = seconds alive + food. Nothing rewards being near a boulder.
+- **Three seed families that cannot overlap:** training, validation (picks one champion among the last elites) and held-out (measures only). Held-out results decide when a stage ends, as the spec says, but never who breeds.
+- **A pass must hold for 10 checks in a row (100 generations).** In a trial run hunt "passed" after 18 generations on one lucky check with a poor hunter. This is stricter than the spec, never looser.
+- **Baseline floors:** gen 0 distance counts as at least 0.5 m and walk-champion food as at least 0.2, so a zero baseline cannot make a rule trivial.
+- **Species** get children in proportion to their average fitness, at most half the population each.
+- **Predator speed** = 1.25 x the hunt champion's cruising speed (minimum 1.2 m/s).
+- **If hide passes:** predators and prey alternate 25 generations each. Predators evolve behaviour only, never speed. One of each prey's three trials keeps the scripted predator. Predator generations are counted separately from the generation total.
+- **Exploit check before the lock:** 400 random bodies with motors held still drifted at most 1.6 m (settling), none were disqualified even when shaken; early champions keep ground contact 94%+ of the time.
+- **src/eval/ LOCKED.** SHA-256 over file names and contents: `82f8884f773b12c3e85acbe6ec6e6a055ff05d1a44cda49e069a63f7aed4d36a` (checked by `test/lock.test.ts`).
+- Smoke test, 50 generations: held-out median distance 16.5 m against 3.7 m for the best of generation 0.
+
+## M3: long run
+- About 2 s per walking generation and 2 to 3.5 s for the 20 s stages, so 5,000 generations fit in 6.5 hours at the full population of 128 and full trial length. No reduction needed.
