@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#041a1c" />
+    <title>Nightshift: one night of evolution</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='5' fill='%23ffd98a'/></svg>" />
+    <script type="module" src="/src/viewer/main.ts"></script>
+  </head>
+  <body>
+    <main>
+      <section class="stage" aria-label="Replay">
+        <canvas id="scene" role="img" aria-label="Recorded creature replay"></canvas>
+        <div class="caption">
+          <h1 id="title">Nightshift</h1>
+          <p id="story">Loading the recordings.</p>
+        </div>
+        <p id="tally" class="tally"></p>
+      </section>
+      <div class="controls">
+        <button id="tour" class="primary" type="button">Play the whole night</button>
+        <button id="play" type="button">Pause</button>
+        <label><input type="checkbox" id="ghost" checked /> Generation 0 ghost</label>
+        <label><input type="checkbox" id="brain" checked /> Brain</label>
+      </div>
+      <section class="timeline" aria-label="Timeline">
+        <div id="chart"></div>
+        <input id="scrub" type="range" min="0" max="1000" step="1" value="1000" aria-label="Generation" />
+        <div id="tree"></div>
+        <div id="needle" aria-hidden="true"></div>
+      </section>
+      <p id="ancestor" class="note" role="status"></p>
+      <section class="results" id="results"></section>
+    </main>
+  </body>
+</html>
