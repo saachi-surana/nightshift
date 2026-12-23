@@ -63,8 +63,14 @@ const scores = Object.fromEntries(rows.map((r, i) => [r.name, {
 const gap = (i: number): ReturnType<typeof interval> => interval(by[0]!.map((t, k) => survival(t) - survival(by[i]![k]!)));
 const differences = { 'winner - cover sense off': gap(1), 'winner - walk': gap(2), 'winner - hunt': gap(3) };
 
+// for filming: the scoring world where the winner's survival is closest to its own mean, so the clip is typical
+const own = by[0]!.map(survival), m = mean(own);
+let typical = 0;
+own.forEach((v, i) => { if (Math.abs(v - m) < Math.abs(own[typical]! - m)) typical = i; });
+const typicalSeed = SCORE_SEEDS[typical]!;
+
 store.writeJson('pick.json', { predatorSpeed, trials: N, winner: { name: winner.name, gen: winner.gen, id: winner.genome.id }, selection, scores, differences });
-store.writeJson('champions/featured.json', { gen: winner.gen, genome: winner.genome, predatorSpeed });
+store.writeJson('champions/featured.json', { gen: winner.gen, genome: winner.genome, predatorSpeed, seed: typicalSeed });
 const show = (r: { mean: number; low: number; high: number }): string => `${r.mean.toFixed(2)} s  [${r.low.toFixed(2)}, ${r.high.toFixed(2)}]`;
 console.log(`selection, ${N} worlds, predators at ${predatorSpeed.toFixed(2)} m/s`);
 for (const s of [...selection].sort((a, b) => b.mean - a.mean)) console.log(`  ${s.name.padEnd(18)} id ${String(s.id).padEnd(8)} ${show(s)}`);

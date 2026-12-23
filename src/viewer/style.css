@@ -43,6 +43,7 @@ input[type='checkbox'] { accent-color: var(--firefly); width: 1.1rem; height: 1.
 .note { margin: 0.4rem clamp(1rem, 4vw, 3rem) 0; color: var(--mist); min-height: 3em; max-width: 70ch; }
 .results { padding: 1rem clamp(1rem, 4vw, 3rem) 3rem; max-width: 62rem; }
 .results h2 { font-weight: 300; font-size: 1.8rem; margin: 0 0 0.3rem; }
+.results h3 { font-weight: 400; font-size: 1.25rem; margin: 1.6rem 0 0.4rem; }
 .results p { margin: 0 0 0.8rem; max-width: 68ch; color: var(--mist); }
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; font-weight: 400; padding: 0.5rem 1rem 0.5rem 0; vertical-align: top; border-top: 1px solid var(--water); }

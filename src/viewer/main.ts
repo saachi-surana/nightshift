@@ -30,22 +30,34 @@ async function start(d: NightIndex): Promise<void> {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const view = new SceneView($<HTMLCanvasElement>('scene'));
   const list = d.replays.filter((r) => !r.tags.includes('ghost'));
-  const ghosts = Object.fromEntries(d.stages.map(({ stage }) => [stage, d.replays.find((r) => r.gen === 0 && r.stage === stage)]));
+  const ghosts = Object.fromEntries(d.stages.map(({ stage }) => [stage, d.replays.find((r) => r.gen === 0 && r.stage === stage && !r.tags.includes('featured'))]));
+  const starGhost = d.replays.find((r) => r.tags.includes('ghost') && r.tags.includes('featured'));
   const scrub = $<HTMLInputElement>('scrub'), needle = $('needle');
-  let current = list.length - 1, shown: Frames | null = null, ghost: Frames | null = null;
+  const star = list.find((r) => r.tags.includes('featured'));
+  const home = star ? list.indexOf(star) : list.length - 1;
+  let current = home, shown: Frames | null = null, ghost: Frames | null = null;
   let frame = 0, playing = !calm.matches, hold = 0, request = 0;
   let tour: { clips: number[]; at: number; left: number } | null = null;
 
-  const timeline = new Timeline(d, (a, lost) => {
-    const who = lost ? `Creature ${num(a.id)}, from a family that later died out,` : `Ancestor ${num(a.id)}`;
+  const timeline = new Timeline(d, (a, kin) => {
     endTour();
-    const at = nearest(a.gen);
-    const r = list[at]!;
-    $('ancestor').textContent = r.id === a.id
-      ? `${who} was born in generation ${num(a.gen)}. This recording shows that very creature, filmed in generation ${num(r.gen)}.`
-      : `${who} was born in generation ${num(a.gen)}. Now showing the nearest saved recording, the champion of generation ${num(r.gen)}.`;
+    if (star && a.id === star.id) {
+      showStar();
+      return;
+    }
+    const at = nearest(a.gen), r = list[at]!;
+    const who = kin === 'ancestor' ? `Ancestor ${num(a.id)}`
+      : kin === 'relative' ? `Creature ${num(a.id)}, a later relative from the same family,` : `Creature ${num(a.id)}, from another family,`;
+    $('ancestor').textContent = `${who} was born in generation ${num(a.gen)}. ` + (r.id === a.id
+      ? `This recording shows that very creature, filmed in generation ${num(r.gen)}.`
+      : `Now showing the nearest saved recording, the champion of generation ${num(r.gen)}.`);
     void show(at);
   });
+  function showStar(): void {
+    endTour();
+    $('ancestor').textContent = `This is the featured creature, number ${num(star!.id)}, born in generation ${num(d.tree.line.at(-1)!.gen)}.${filmed(d)}`;
+    void show(home);
+  }
 
   const raceFrom = d.stages.find((s) => s.phase === 'race')?.from ?? Infinity;
   function nearest(gen: number): number {
@@ -62,7 +74,7 @@ async function start(d: NightIndex): Promise<void> {
     scrub.setAttribute('aria-valuetext', `Generation ${r.gen}, ${r.stage} stage`);
     timeline.needle(needle, r.gen);
     try {
-      const g = ghosts[r.stage];
+      const g = r === star ? starGhost : ghosts[r.stage];
       const [f, z] = await Promise.all([loadReplay(r.file), g ? loadReplay(g.file) : null]);
       if (mine !== request) return;
       shown = f;
@@ -71,8 +83,9 @@ async function start(d: NightIndex): Promise<void> {
       hold = 0;
       view.cut(f, 0);
       $('title').textContent = `Generation ${num(r.gen)}`;
-      $('story').textContent = story(r, r.gen >= raceFrom);
-      $('scene').setAttribute('aria-label', `Generation ${r.gen}. ${story(r, r.gen >= raceFrom)}`);
+      const text = r === star ? story(r, true).replace('The predators evolve too.', 'The featured creature.') : story(r, r.gen >= raceFrom);
+      $('story').textContent = text;
+      $('scene').setAttribute('aria-label', `Generation ${r.gen}. ${text}`);
       paint(0, 0);
     } catch {
       if (mine === request) $('story').textContent = 'This recording did not load. Reload the page to try again.';
@@ -88,8 +101,8 @@ async function start(d: NightIndex): Promise<void> {
     $('tour').textContent = 'Play the whole night';
   }
   function startTour(): void {
-    // evenly spaced along the timeline, plus the first recording of each stage and the final champion
-    const picks = new Set<number>([0, list.length - 1]);
+    // evenly spaced along the timeline, plus the first recording of each stage, the featured creature and the final champion
+    const picks = new Set<number>([0, home, list.length - 1]);
     for (const s of d.stages) picks.add(list.findIndex((r) => r.gen >= s.from));
     for (let k = 0; k < TOUR_CLIPS; k++) picks.add(nearest(timeline.axis.from(k / (TOUR_CLIPS - 1))));
     const clips = [...picks].sort((a, b) => a - b);
@@ -106,7 +119,7 @@ async function start(d: NightIndex): Promise<void> {
     const wantGhost = $<HTMLInputElement>('ghost').checked;
     view.showBrain = $<HTMLInputElement>('brain').checked;
     view.still = calm.matches;
-    view.draw(shown, frame, d.scenes[shown.r.stage], wantGhost ? ghost : null, time, dt);
+    view.draw(shown, frame, shown.r.tags.includes('featured') ? d.featured!.scene : d.scenes[shown.r.stage], wantGhost ? ghost : null, time, dt);
     const i = Math.min(shown.r.frames - 1, Math.floor(frame)), { stage } = shown.r;
     const eaten = Math.max(0, shown.r.food.filter((x) => x[0] <= i).length - 1);
     const secs = `${(i / 30).toFixed(1)} s`;
@@ -153,6 +166,8 @@ async function start(d: NightIndex): Promise<void> {
   layoutAll();
   new ResizeObserver(layoutAll).observe($('chart'));
   for (const id of ['ghost', 'brain']) $(id).addEventListener('change', () => paint(0, 0));
+  $('star').hidden = !star;
+  $('star').addEventListener('click', showStar);
   $('play').addEventListener('click', () => setPlaying(!playing));
   $('tour').addEventListener('click', () => (tour ? endTour() : startTour()));
   scrub.addEventListener('input', () => {
@@ -170,8 +185,9 @@ async function start(d: NightIndex): Promise<void> {
   setPlaying(playing);
   results(d);
   family(d);
+  if (star && !new URLSearchParams(location.search).has('gen')) $('ancestor').textContent = filmed(d).trim();
   const asked = Number(new URLSearchParams(location.search).get('gen') ?? NaN);
-  await show(Number.isFinite(asked) ? nearest(asked) : list.length - 1);
+  await show(Number.isFinite(asked) ? nearest(asked) : home);
   if (calm.matches && shown) {
     frame = Math.min((shown as Frames).r.frames - 1, 90);
     view.cut(shown, frame);
@@ -182,13 +198,18 @@ async function start(d: NightIndex): Promise<void> {
   requestAnimationFrame(tick);
 }
 
-/** Says plainly when the final champion does not descend from generation 0. */
+function filmed(d: NightIndex): string {
+  const u = d.featured!.usual;
+  return ` This clip shows a typical world for it, the one where its survival is closest to its average. In the world used for all other clips it ${u.caught ? `is caught after ${u.survival.toFixed(1)} seconds` : 'survives all 20 seconds'}.`;
+}
+
+/** Says plainly where the family really began, which need not be generation 0. */
 function family(d: NightIndex): void {
-  const from = d.tree.line[0]!.gen, before = d.tree.lost;
-  $('family').textContent = from === 0
-    ? 'The champion descends from generation 0. Select an ancestor to see it.'
-    : `The champion's family, in yellow, began in generation ${num(from)} from a random newcomer. `
-      + `${before.length === 1 ? 'The family' : `The ${before.length} families`} that led before it died out. Select a creature to see it.`;
+  const { founders } = d.tree, first = d.tree.line[0]!.gen, last = d.tree.line.at(-1)!.gen;
+  $('family').textContent = `The yellow line is the featured creature's own ancestry, from generation ${num(first)} to ${num(last)}. `
+    + (first === 0 ? 'It goes back to generation 0. '
+      : `It began with one random newcomer in generation ${num(first)}, not with generation 0. ${founders.length === 1 ? "Every ancestor on both parents' sides leads back to that newcomer. " : ''}`)
+    + 'Dim lines are other leading families and later relatives. Select a creature to see it.';
 }
 
 function results(d: NightIndex): void {
@@ -204,7 +225,13 @@ function results(d: NightIndex): void {
     return;
   }
   add('h2', 'How they did on ground they had never seen');
-  add('p', `${num(d.generations)} generations in ${(d.seconds / 3600).toFixed(1)} hours. Each champion was measured on 20 worlds kept out of evolution. No one wrote the movements or supplied examples.`);
+  add('p', `${num(d.generations)} generations in ${(d.seconds / 3600).toFixed(1)} hours. No one wrote the movements or supplied examples.`);
+  if (d.pick) {
+    const p = d.pick, own = p.scores['winner']!, off = p.scores['winner, cover sense off']!, walk = p.scores['walk']!, hunt = p.scores['hunt']!;
+    const ci = (x: { mean: number; low: number; high: number }): string => `${x.mean.toFixed(1)} s (95% interval ${x.low.toFixed(1)} to ${x.high.toFixed(1)})`;
+    add('p', `The featured creature, champion of generation ${num(p.winner.gen)}, was the best of ${p.selection.length} saved champions on ${p.trials} worlds. On ${p.trials} other worlds, against predators at ${p.predatorSpeed.toFixed(1)} m/s, it survives ${ci(own)}. With its sense of cover switched off it survives ${ci(off)}. The walking champion survives ${ci(walk)} and the hunting champion ${ci(hunt)}. It is still caught in ${own.caught} of ${own.trials} worlds.`);
+    add('h3', 'The champion of each stage');
+  }
   const table = add('table', '');
   const head = add('tr', '', add('thead', '', table)), body = add('tbody', '', table);
   const cols = ['Stage', 'Champion', 'Compared with', 'Goal'];
@@ -226,10 +253,11 @@ function results(d: NightIndex): void {
     [value(e.champion), `${value(e.baseline)}, ${text[s].base}`, `${text[s].goal}: ${e.passed ? 'met' : 'not met'}`]
       .forEach((t, i) => add('td', t, row).setAttribute('data-label', cols[i + 1]!));
   }
+  add('p', 'Each stage champion was measured on 20 worlds kept out of evolution.').style.marginTop = '1rem';
   const race = d.evaluation.race;
   if (race) {
     const s = (n: string): string => `${race.rows[n]!.meanSurvival.toFixed(1)} s`;
-    add('p', `The hiding champion met its goal mostly by outrunning the predator, so in the arms race predators were kept faster than their prey. Against those faster predators (${race.speed.toFixed(1)} m/s) the hunting champion lasts ${s('hunt')}, the hiding champion ${s('hide')} and the final champion ${s('final')}. With its sense of cover switched off, the final champion lasts ${s('final, cover sense off')}.`).style.marginTop = '1rem';
+    add('p', `The hiding champion met its goal mostly by outrunning the predator, so in the arms race predators were kept faster than their prey. Against those faster predators (${race.speed.toFixed(1)} m/s) the hunting champion lasts ${s('hunt')}, the hiding champion ${s('hide')} and the final champion ${s('final')}. With its sense of cover switched off, the final champion lasts ${s('final, cover sense off')}.`);
   }
 }
 

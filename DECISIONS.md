@@ -62,3 +62,7 @@ Choices made alone overnight, newest section last.
 - **Score:** only the winner, the winner with its cover sense off, the walk champion and the hunt champion, on 200 other seeds, 0xb0000000 + 7919 i. Neither set was used before.
 - **Predator:** the scripted chaser at the arms race's 5.27 m/s, as in the earlier race table. A disqualified trial counts as 0 s. Intervals are 95% Student t; differences are paired by world.
 - `src/eval` is unchanged. Command: `npm run pick`.
+- **Result:** checkpoint 9000 (champion of generations 8,996 to 8,999, id 1,115,541) won with 8.20 s. The next two had 8.13 s and 8.02 s, well inside each other's intervals. On the scoring seeds: 9.21 s [8.08, 10.35]; cover sense off 5.70 s [4.83, 6.56], including one disqualified trial counted as 0 s; walk 2.83 s [2.37, 3.28]; hunt 2.19 s [1.92, 2.46]. A second run gave an identical file.
+- **Featured clip:** this creature had no overnight recording. In the usual filming world it is caught after 1.1 s, far from its average, so its clip uses the scoring world where its survival is closest to its own mean (9.6 s). The page says both. The rule was chosen after seeing the 1.1 s clip.
+- **Family tree** now starts from the featured creature. Its founder is computed through both parents: one newcomer, id 277,874, generation 2,240. Other leading families and later relatives are drawn dim.
+- The final champion stays the final champion in the run data and the stage results. Only the featured creature changed.

@@ -45,14 +45,23 @@ export interface NightIndex {
   scenes: Record<Stage, SceneData>;
   tree: {
     championId: number;
-    isFinal: boolean;
+    /** generations of the parentless creatures at the root of the whole ancestry, through both parents */
+    founders: number[];
     crossings: number;
     line: Ancestor[];
-    /** families that led earlier in the night and died out, oldest first */
-    lost: Ancestor[][];
+    /** lines that led at other times, oldest first; `same`: later relatives from the creature's own family */
+    others: { same: boolean; line: Ancestor[] }[];
     branches: { id: number; born: number; from: number; rooted: boolean; to: number; length: number }[];
   };
   predatorSpeed: number;
+  /** the world the featured creature was filmed in, and its result in the usual filming world */
+  featured: null | { scene: SceneData; usual: Replay['result'] };
+  /** written by `npm run pick` */
+  pick: null | {
+    predatorSpeed: number; trials: number; winner: { name: string; gen: number; id: number };
+    selection: { name: string; gen: number; id: number; mean: number; low: number; high: number }[];
+    scores: Record<string, { mean: number; low: number; high: number; caught: number; trials: number }>;
+  };
   evaluation: null | Partial<Record<Stage, {
     champion: string; baseline: string; passed: boolean;
     reports: Record<string, { medianDistance: number; meanFood: number; meanSurvival: number; caught: number; trials: number }>;

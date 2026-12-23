@@ -10,15 +10,15 @@ const round = (v: number, k: number): number => Math.round(v * k) / k;
 const wrap = (a: number): number => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 const i16 = (v: number): number => Math.max(-32767, Math.min(32767, Math.round(v)));
 
-export function filmScene(stage: Stage): SceneData {
-  const s = makeScene(stage, FILM_SEEDS[stage]);
+export function filmScene(stage: Stage, seed = FILM_SEEDS[stage]): SceneData {
+  const s = makeScene(stage, seed);
   return { heights: s.terrain.heights.map((h) => round(h, 1000)), boulders: s.boulders.map((b) => ({ x: round(b.x, 100), y: round(b.y, 100), r: round(b.r, 100) })) };
 }
 
 /** Runs one trial and records where every segment actually was, 30 times a second. */
 export function film(
   genome: Genome, stage: Stage, meta: Pick<Replay, 'gen' | 'species' | 'fitness' | 'tags'>,
-  extra: { predatorSpeed?: number; predator?: PredatorGenome } = {},
+  extra: { predatorSpeed?: number; predator?: PredatorGenome; seed?: number } = {},
 ): Replay {
   const pose: number[] = [], brain: number[] = [], predator: number[] = [];
   const food: Replay['food'] = [];

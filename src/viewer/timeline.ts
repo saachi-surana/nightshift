@@ -4,6 +4,7 @@ import { speciesHue } from './scene.ts';
 const PAD = 9; // half the slider thumb, so the needle and the thumb line up
 const UNIT = { walk: 'm, minus effort', hunt: 'fireflies eaten', hide: 'seconds alive + fireflies', race: 'seconds alive + fireflies' } as const;
 const NAME = { walk: 'Walk', hunt: 'Hunt', hide: 'Hide', race: 'Arms race' } as const;
+export type Kin = 'ancestor' | 'relative' | 'other';
 const NS = 'http://www.w3.org/2000/svg';
 
 function el(tag: string, attrs: Record<string, string | number>, parent?: Element, text?: string): SVGElement {
@@ -50,8 +51,8 @@ export class Timeline {
   private width = 0;
   private readonly d: NightIndex;
   private readonly hues: [number, number][];
-  private readonly pickAncestor: (a: Ancestor, lost: boolean) => void;
-  constructor(d: NightIndex, pickAncestor: (a: Ancestor, lost: boolean) => void) {
+  private readonly pickAncestor: (a: Ancestor, kin: Kin) => void;
+  constructor(d: NightIndex, pickAncestor: (a: Ancestor, kin: Kin) => void) {
     this.d = d;
     this.axis = makeAxis(d);
     this.pickAncestor = pickAncestor;
@@ -94,8 +95,10 @@ export class Timeline {
   }
 
   private tree(host: HTMLElement): void {
-    const H = 210, mid = 104, { line: own, lost, branches } = this.d.tree;
-    const families = [...lost, own], line = families.flat(), firstOwn = line.length - own.length;
+    const H = 210, mid = 104, { line: own, others, branches } = this.d.tree;
+    const families: { kin: Kin; line: Ancestor[] }[] = [...others.map((o) => ({ kin: o.same ? 'relative' as const : 'other' as const, line: o.line })), { kin: 'ancestor', line: own }];
+    const nodes = families.flatMap((f) => f.line.map((a) => ({ a, kin: f.kin }))).sort((p, q) => p.a.gen - q.a.gen);
+    const line = nodes.map((n) => n.a);
     const svg = el('svg', { viewBox: `0 0 ${this.width} ${H}`, height: H });
     // side families that split off and later married back in
     const lanes: number[] = [];
@@ -114,10 +117,10 @@ export class Timeline {
       }, svg);
     }
     for (const f of families) {
-      const x0 = this.x(f[0]!.gen), x1 = this.x(f.at(-1)!.gen), alive = f === own;
-      el('line', { x1: x0, x2: x1, y1: mid, y2: mid, stroke: alive ? '#ffd98a' : '#5d8a82', 'stroke-width': alive ? 3 : 2 }, svg);
+      const first = f.line[0]!, x0 = this.x(first.gen), x1 = this.x(f.line.at(-1)!.gen), mine = f.kin === 'ancestor';
+      el('line', { x1: x0, x2: x1, y1: mid, y2: mid, stroke: mine ? '#ffd98a' : '#5d8a82', 'stroke-width': mine ? 4 : 2 }, svg);
       // a bar where a family begins as a random newcomer
-      if (f[0]!.gen > 0) el('line', { x1: x0, x2: x0, y1: mid - 9, y2: mid + 9, stroke: alive ? '#ffd98a' : '#5d8a82', 'stroke-width': 2 }, svg);
+      if (first.gen > 0 && f.kin !== 'relative') el('line', { x1: x0, x2: x0, y1: mid - 9, y2: mid + 9, stroke: mine ? '#ffd98a' : '#5d8a82', 'stroke-width': 2 }, svg);
     }
     let lastX = -99;
     for (const n of line) {
@@ -129,20 +132,21 @@ export class Timeline {
     // portraits: the first and last ancestor, then wherever the body plan changed, as far as there is room
     const shape = (b: Body): string => b.map((s) => `${s[0]}<${s[1]}`).sort().join();
     const gap = this.width < 600 ? 62 : 92;
-    const chosen = [0, line.length - 1];
+    const chosen = [line.indexOf(own.at(-1)!)];
+    const ends = [line.indexOf(own[0]!), 0, line.length - 1];
     const fits = (i: number): boolean => chosen.every((c) => Math.abs(this.x(line[c]!.gen) - this.x(line[i]!.gen)) >= gap);
     const changed = line.flatMap((n, i) => (i && shape(n.body) !== shape(line[i - 1]!.body) ? [i] : []));
-    for (const i of [...changed.reverse(), ...line.keys()]) if (fits(i)) chosen.push(i);
+    for (const i of [...ends, ...changed.reverse(), ...line.keys()]) if (fits(i)) chosen.push(i);
     chosen.sort((a, b) => a - b).forEach((i, n) => {
-      const a = line[i]!, up = n % 2 === 0, cy = up ? 34 : 172;
+      const { a, kin } = nodes[i]!, up = n % 2 === 0, cy = up ? 34 : 172;
       const x = Math.min(this.width - 26, Math.max(26, this.x(a.gen)));
-      const g = el('g', { role: 'button', tabindex: 0, 'aria-label': `${i < firstOwn ? 'Member of an earlier family' : 'Ancestor'} born in generation ${a.gen}` }, svg);
+      const g = el('g', { role: 'button', tabindex: 0, 'aria-label': `${a === own.at(-1) ? 'The featured creature,' : { ancestor: 'Ancestor', relative: 'Later relative', other: 'Member of another family' }[kin]} born in generation ${a.gen}` }, svg);
       el('rect', { x: x - 28, y: cy - 32, width: 56, height: 62, fill: 'transparent' }, g);
       el('line', { x1: this.x(a.gen), x2: x, y1: mid, y2: up ? cy + 26 : cy - 26, stroke: '#2f6d68' }, g);
       portrait(g, a.body, x, cy, this.hueAt(a.gen));
       const open = (e: Event): void => {
         e.stopPropagation();
-        this.pickAncestor(a, i < firstOwn);
+        this.pickAncestor(a, kin);
       };
       g.addEventListener('click', open);
       g.addEventListener('keydown', (e) => {
@@ -156,7 +160,7 @@ export class Timeline {
       const px = (e as MouseEvent).clientX - svg.getBoundingClientRect().left;
       let best = 0;
       line.forEach((n, i) => { if (Math.abs(this.x(n.gen) - px) < Math.abs(this.x(line[best]!.gen) - px)) best = i; });
-      this.pickAncestor(line[best]!, best < firstOwn);
+      this.pickAncestor(nodes[best]!.a, nodes[best]!.kin);
     });
     host.replaceChildren(svg);
   }

@@ -10,9 +10,9 @@
 - [x] `npm test` passes (18 tests)
 - [x] `npm run evaluate` compares the champions against generation 0 on held-out worlds
 - [x] `npm run dev` opens the viewer, and `npm run build` succeeds
-- [x] The viewer replays real recorded data from the overnight run (444 recordings)
+- [x] The viewer replays real recorded data from the overnight run (444 recordings, plus the featured creature filmed afterwards)
 - [x] `REPORT.md` is written
 
 ## Known problems
-- The final champion is weaker than leaders from around generation 8,000. See REPORT.md.
+- The final champion is weaker than mid-run ones, so the viewer features the generation 8,999 champion (`npm run pick`). See REPORT.md.
 - `runs/` (451 MB) is not in git.

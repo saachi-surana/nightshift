@@ -2,11 +2,18 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { STAGES, type Stage } from '../sim/types.ts';
-import type { Body, NightIndex, Phase, Replay, ReplayInfo } from '../viewer/format.ts';
+import { initPhysics } from '../sim/trial.ts';
+import { type Genome, SCRIPTED_PREDATOR } from '../sim/types.ts';
+import type { Ancestor, Body, NightIndex, Phase, Replay, ReplayInfo } from '../viewer/format.ts';
 import { parse, readLines } from './lines.ts';
+import { film, filmScene } from './replay.ts';
 import type { Champion } from './runner.ts';
 
-/** Copies a run's recordings into public/data and writes the index the viewer reads. Changes no numbers. */
+/**
+ * Copies a run's recordings into public/data and writes the index the viewer reads. Changes no numbers.
+ * The creature chosen by `npm run pick`, if any, is filmed in the
+ * scoring world where its survival is closest to its own mean; how it does in the usual filming world is recorded too.
+ */
 const { values } = parseArgs({ options: { run: { type: 'string', default: 'main' } } });
 const dir = `runs/${values.run}`, out = 'public/data';
 const lines = <T>(f: string): T[] => [...readLines(join(dir, f))].flatMap((l) => parse<T>(l) ?? []);
@@ -35,6 +42,30 @@ for (const f of readdirSync(join(dir, 'replays')).filter((x) => x.endsWith('.jso
   replays.push({ file: f, gen: r.gen, id: r.id, stage: r.stage, species: r.species, fitness: r.fitness, tags: r.tags, result: r.result });
 }
 
+const final = json<Champion>('champions/final.json');
+const featured = json<{ gen: number; genome: Genome; predatorSpeed: number; seed: number }>('champions/featured.json');
+let star: NightIndex['featured'] = null;
+if (featured) {
+  await initPhysics();
+  const m = metrics.find((x) => x.gen === featured.gen)!;
+  if (m.id !== featured.genome.id) throw new Error('the featured creature was not the champion of its generation');
+  const zero = json<Champion>('champions/gen0.json')!;
+  const threat = { predatorSpeed: featured.predatorSpeed, predator: SCRIPTED_PREDATOR }, there = { ...threat, seed: featured.seed };
+  const meta = { gen: m.gen, species: m.species, fitness: m.best, tags: ['featured'] };
+  const clips: [string, Replay][] = [
+    [`${String(m.gen).padStart(6, '0')}-hide-featured.json`, film(featured.genome, 'hide', meta, there)],
+    ['000000-hide-featured-ghost.json', film(zero.genome, 'hide', { gen: 0, species: zero.species, fitness: 0, tags: ['ghost', 'featured'] }, there)],
+  ];
+  for (const [file, r] of clips) {
+    const text = JSON.stringify(r);
+    bytes += text.length;
+    writeFileSync(join(out, 'replays', file), text);
+    replays.push({ file, gen: r.gen, id: r.id, stage: r.stage, species: r.species, fitness: r.fitness, tags: r.tags, result: r.result });
+  }
+  star = { scene: filmScene('hide', featured.seed), usual: film(featured.genome, 'hide', meta, threat).result };
+  replays.sort((a, b) => (a.file < b.file ? -1 : 1));
+}
+
 const phaseOf = (m: Metric): Phase => (m.coevolving ? 'race' : m.stage);
 const stages = ([...STAGES, 'race'] as const).flatMap((phase) => {
   const own = metrics.filter((m) => phaseOf(m) === phase);
@@ -57,34 +88,47 @@ const chart = stages.map(({ phase }) => {
   return { points: pts };
 });
 
-const final = json<Champion>('champions/final.json');
-const rootId = final?.genome.id ?? metrics.at(-1)!.id;
-const line: Birth[] = [];
-for (let b = births.get(rootId); b; b = births.get(b.p[0] ?? -1)) line.push(b);
-line.reverse();
+const lineOf = (id: number): Birth[] => {
+  const chain: Birth[] = [];
+  for (let b = births.get(id); b; b = births.get(b.p[0] ?? -1)) chain.push(b);
+  return chain.reverse();
+};
+const lastId = final?.genome.id ?? metrics.at(-1)!.id;
+const rootId = featured?.genome.id ?? lastId;
+const line = lineOf(rootId);
 const onLine = new Map(line.map((b) => [b.id, b]));
 
-// Families that led before the champion's own and died out, back to generation 0. Each is drawn as the
-// ancestry (first parent) of its last member to hold the best score. Parents always have smaller ids.
+// The families that led at other times of the night, from the final champion back to generation 0. Each is drawn
+// as the ancestry (first parent) of its last member to hold the best score. Parents always have smaller ids.
 const founder = new Map<number, number>();
 for (const id of [...births.keys()].sort((a, b) => a - b)) founder.set(id, founder.get(births.get(id)!.p[0] ?? -1) ?? id);
-const lost: Birth[][] = [];
-for (let first = line[0]!; first.gen > 0;) {
+const leaders: Birth[][] = [lineOf(lastId)];
+for (let first = leaders[0]![0]!; first.gen > 0;) {
   const last = metrics.findLast((m) => {
     const f = founder.get(m.id);
     return f !== undefined && births.get(f)!.gen < first.gen;
   });
   if (!last) break;
-  const chain: Birth[] = [];
-  for (let b = births.get(last.id); b; b = births.get(b.p[0] ?? -1)) chain.push(b);
-  lost.unshift(chain.reverse());
-  first = chain[0]!;
+  leaders.unshift(lineOf(last.id));
+  first = leaders[0]![0]!;
 }
-const wanted = new Set([line, ...lost].flat().map((b) => b.id));
+// the drawn creature's own family appears only where it outlived the creature itself
+const others = leaders.map((l) => {
+  const same = l[0]!.id === line[0]!.id;
+  return { same, line: same ? l.filter((b) => b.gen > line.at(-1)!.gen) : l };
+}).filter((o) => o.line.length);
+const wanted = new Set([line, ...others.map((o) => o.line)].flat().map((b) => b.id));
 const bodies = new Map<number, Body>();
 for (const l of readLines(join(dir, 'lineage.jsonl'))) {
   const b = parse<Birth & { b: Body }>(l);
   if (b && wanted.has(b.id)) bodies.set(b.id, b.b);
+}
+// every ancestor through both parents, to find where the family really began
+const seen = new Set([rootId]), founders: number[] = [];
+for (const id of seen) {
+  const b = births.get(id)!;
+  if (!b.p.length) founders.push(b.gen);
+  for (const p of b.p) seen.add(p);
 }
 const branches: NightIndex['tree']['branches'] = [];
 for (const b of line) {
@@ -100,19 +144,21 @@ for (const b of line) {
   if (first) branches.push({ id: mate, born: births.get(mate)!.gen, from: from ? from.gen : first.gen, rooted: !!from, to: b.gen, length: chain.length });
 }
 branches.sort((a, b) => b.to - b.from - (a.to - a.from));
-const ancestor = (b: Birth): { id: number; gen: number; body: Body } => ({ id: b.id, gen: b.gen, body: bodies.get(b.id)! });
+const ancestor = (b: Birth): Ancestor => ({ id: b.id, gen: b.gen, body: bodies.get(b.id)! });
 const champ = (n: string): Champion | null => json(`champions/${n}.json`);
 const index: NightIndex = {
   run: values.run!, generations: metrics.length, finished: !!final,
   seconds: Math.round((events.find((e) => e.kind === 'finished')?.seconds as number | undefined) ?? 0),
   stages, chart, replays, scenes: json('scenes.json')!,
   tree: {
-    championId: rootId, isFinal: !!final, crossings: branches.length,
-    line: line.map(ancestor), lost: lost.map((l) => l.map(ancestor)), branches: branches.slice(0, 30),
+    championId: rootId, founders: founders.sort((a, b) => a - b), crossings: branches.length,
+    line: line.map(ancestor), others: others.map((o) => ({ same: o.same, line: o.line.map(ancestor) })), branches: branches.slice(0, 30),
   },
   predatorSpeed: champ('final')?.predatorSpeed ?? 0,
   evaluation: json('evaluation.json'),
+  featured: star,
+  pick: featured ? json('pick.json') : null,
 };
 writeFileSync(join(out, 'index.json'), JSON.stringify(index));
-console.log(`exported ${replays.length} replays, ${(bytes / 1e6).toFixed(1)} MB, ${metrics.length} generations, ${line.length} ancestors, earlier families: ${lost.map((l) => `${l[0]!.gen}-${l.at(-1)!.gen}`).join(', ') || 'none'}`);
+console.log(`exported ${replays.length} replays, ${(bytes / 1e6).toFixed(1)} MB, ${metrics.length} generations, ${line.length} ancestors in the main line and ${seen.size - 1} in all, founders in generation ${founders.join(', ')}, from generation ${line[0]!.gen} to ${line.at(-1)!.gen}; leading families: ${leaders.map((l) => `${l[0]!.gen}-${l.at(-1)!.gen}`).join(', ')}`);
 if (bytes > 100e6) throw new Error('replay data is over 100 MB');
