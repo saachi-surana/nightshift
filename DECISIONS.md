@@ -30,3 +30,4 @@ Choices made alone overnight, newest section last.
 
 ## M3: long run
 - About 2 s per walking generation and 2 to 3.5 s for the 20 s stages, so 5,000 generations fit in 6.5 hours at the full population of 128 and full trial length. No reduction needed.
+- **Node crash:** the first launch died within seconds with exit 132 (illegal instruction inside Node/V8, no error from this code). Three identical reruns were fine, so it is intermittent. `scripts/night.sh` restarts from the last checkpoint after any crash; resuming is exact, so results are unaffected.

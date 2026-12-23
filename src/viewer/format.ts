@@ -26,3 +26,30 @@ export interface Replay {
   weights: number[];
   result: { distance: number; food: number; survival: number; caught: boolean; disqualified: string | null };
 }
+
+export type ReplayInfo = Pick<Replay, 'gen' | 'id' | 'stage' | 'species' | 'fitness' | 'tags' | 'result'> & { file: string };
+/** [slot, parent, half length, half height, attach, rest angle] per segment */
+export type Body = [number, number, number, number, number, number][];
+export interface NightIndex {
+  run: string;
+  generations: number;
+  finished: boolean;
+  seconds: number;
+  stages: { stage: Stage; from: number; to: number; reason: string | null; endGen: number | null }[];
+  /** [generation, best, mean] */
+  chart: { stage: Stage; points: [number, number, number][] }[];
+  replays: ReplayInfo[];
+  scenes: Record<Stage, SceneData>;
+  tree: {
+    championId: number;
+    isFinal: boolean;
+    crossings: number;
+    line: { id: number; gen: number; body: Body }[];
+    branches: { id: number; born: number; from: number; rooted: boolean; to: number; length: number }[];
+  };
+  predatorSpeed: number;
+  evaluation: null | Partial<Record<Stage, {
+    champion: string; baseline: string; passed: boolean;
+    reports: Record<string, { medianDistance: number; meanFood: number; meanSurvival: number; caught: number; trials: number }>;
+  }>>;
+}
