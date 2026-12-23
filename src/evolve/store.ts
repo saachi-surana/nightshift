@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renam
 import { join } from 'node:path';
 import type { Replay } from '../viewer/format.ts';
 import type { State } from './evolution.ts';
+import { parse, readLines } from './lines.ts';
 
 const KEEP = 5;
 const REPLAY_BUDGET = 95e6;
@@ -53,15 +54,18 @@ export class Store {
   private trim(name: 'metrics' | 'lineage', keep: (row: unknown) => boolean): void {
     const path = join(this.dir, `${name}.jsonl`);
     if (!existsSync(path)) return;
-    const rows = readFileSync(path, 'utf8').split('\n').filter((l) => {
-      if (!l) return false;
-      try {
-        return keep(JSON.parse(l));
-      } catch {
-        return false;
+    writeFileSync(path + '.tmp', '');
+    let out = '';
+    for (const l of readLines(path)) {
+      const row = parse(l);
+      if (row === null || !keep(row)) continue;
+      out += l + '\n';
+      if (out.length > 1 << 22) {
+        appendFileSync(path + '.tmp', out);
+        out = '';
       }
-    });
-    writeFileSync(path + '.tmp', rows.length ? rows.join('\n') + '\n' : '');
+    }
+    appendFileSync(path + '.tmp', out);
     renameSync(path + '.tmp', path);
   }
   append(name: 'metrics' | 'lineage', row: object): void {

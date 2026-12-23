@@ -3,21 +3,25 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { STAGES, type Stage } from '../sim/types.ts';
 import type { Body, NightIndex, Phase, Replay, ReplayInfo } from '../viewer/format.ts';
+import { parse, readLines } from './lines.ts';
 import type { Champion } from './runner.ts';
 
 /** Copies a run's recordings into public/data and writes the index the viewer reads. Changes no numbers. */
 const { values } = parseArgs({ options: { run: { type: 'string', default: 'main' } } });
 const dir = `runs/${values.run}`, out = 'public/data';
-const lines = <T>(f: string): T[] =>
-  existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l) as T]; } catch { return []; } }) : [];
+const lines = <T>(f: string): T[] => [...readLines(join(dir, f))].flatMap((l) => parse<T>(l) ?? []);
 const json = <T>(f: string): T | null => (existsSync(join(dir, f)) ? (JSON.parse(readFileSync(join(dir, f), 'utf8')) as T) : null);
 
 interface Metric { gen: number; stage: Stage; best: number; mean: number; id: number; species: number; coevolving: boolean }
-interface Birth { gen: number; id: number; p: number[]; b: Body }
+interface Birth { gen: number; id: number; p: number[] }
 interface Event { kind: string; gen: number; [k: string]: unknown }
 const metrics = lines<Metric>('metrics.jsonl');
 const events = lines<Event>('events.jsonl');
-const births = new Map(lines<Birth>('lineage.jsonl').map((b) => [b.id, b]));
+const births = new Map<number, Birth>();
+for (const l of readLines(join(dir, 'lineage.jsonl'))) {
+  const b = parse<Birth & { b: Body }>(l);
+  if (b) births.set(b.id, { gen: b.gen, id: b.id, p: b.p }); // bodies come in a second pass, only for ancestors
+}
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'replays'), { recursive: true });
@@ -59,6 +63,11 @@ const line: Birth[] = [];
 for (let b = births.get(rootId); b; b = births.get(b.p[0] ?? -1)) line.push(b);
 line.reverse();
 const onLine = new Map(line.map((b) => [b.id, b]));
+const bodies = new Map<number, Body>();
+for (const l of readLines(join(dir, 'lineage.jsonl'))) {
+  const b = parse<Birth & { b: Body }>(l);
+  if (b && onLine.has(b.id)) bodies.set(b.id, b.b);
+}
 const branches: NightIndex['tree']['branches'] = [];
 for (const b of line) {
   const mate = b.p[1];
@@ -80,7 +89,7 @@ const index: NightIndex = {
   stages, chart, replays, scenes: json('scenes.json')!,
   tree: {
     championId: rootId, isFinal: !!final, crossings: branches.length,
-    line: line.map((b) => ({ id: b.id, gen: b.gen, body: b.b })), branches: branches.slice(0, 30),
+    line: line.map((b) => ({ id: b.id, gen: b.gen, body: bodies.get(b.id)! })), branches: branches.slice(0, 30),
   },
   predatorSpeed: champ('final')?.predatorSpeed ?? 0,
   evaluation: json('evaluation.json'),
