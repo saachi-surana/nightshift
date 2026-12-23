@@ -36,3 +36,9 @@ Choices made alone overnight, newest section last.
 ## M4: viewer
 - Canvas 2D. The fitness chart, scrubber and family tree share one time axis. Stage widths follow the square root of their length so a short stage stays readable.
 - Replays are all filmed in one fixed world per stage (its own seeds, used for nothing else), so any two generations can be compared and the generation 0 ghost runs on the same ground.
+
+## Hide stage: it passed by running, not hiding
+- The hide rule was met at generation 579 (13.3 s against 4.5 s on held-out worlds), but the champion covers 38 m per trial and spends less time out of sight than the hunt champion. The predator's speed was fixed from the slower hunt champion, and the prey simply evolved to outrun it.
+- The official result stays exactly as measured, with that predator. Nothing was rescored.
+- **Change from here on:** during co-evolution, whenever the prey's cruising speed catches up, predators are reset to 1.25 x that speed (cap 7 m/s). This follows the spec's intent that "running alone is not enough". The run was stopped cleanly at a checkpoint and resumed with this rule, not restarted.
+- `npm run evaluate` now also tests champions against the faster predators, and with their cover sense switched off, to show whether cover is really being used.

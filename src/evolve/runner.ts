@@ -13,6 +13,9 @@ const CHECK_EVERY = 10;
 const STREAK = 10;
 const PREDATORS = 24;
 const TURN = 25;
+/** predators stay this much faster than the prey's own cruising speed */
+const EDGE = 1.25;
+const PREDATOR_TOP_SPEED = 7;
 
 export interface Champion {
   genome: Genome;
@@ -208,7 +211,7 @@ export class Runner {
     if (from === 'hunt') {
       // a little above the hunt champion's own cruising speed, so running alone is not enough
       const runs = await this.run(VALIDATION_SEEDS.map((seed) => ({ genome: c.genome, stage: 'hunt' as const, seed })));
-      s.predatorSpeed = Math.max(1.2, 1.25 * mean(runs.map((r) => r.cruise)));
+      s.predatorSpeed = Math.max(1.2, EDGE * mean(runs.map((r) => r.cruise)));
       this.store.event(s.generation, 'predator-speed', { speed: s.predatorSpeed });
     }
     s.stage = STAGES[STAGES.indexOf(from) + 1]!;
@@ -233,8 +236,22 @@ export class Runner {
     if (--c.left <= 0) {
       c.phase = 'prey';
       c.left = TURN;
+      await this.keepPace();
       this.store.event(s.generation, 'predators-evolved', { predatorGenerations: c.generation, best: c.best[0] });
     }
+  }
+
+  /** If the prey have learned to outrun the predators, the predators get faster: running alone must not be enough. */
+  private async keepPace(): Promise<void> {
+    const s = this.state;
+    const jobs = s.population.slice(0, ELITES).flatMap((genome) => trainingSeeds(s.runSeed, s.generation).map((seed, i): Job => ({ genome, stage: 'hide', seed, ...this.threat(i) })));
+    const cruise = mean((await this.run(jobs)).map((r) => r.cruise));
+    const speed = Math.min(PREDATOR_TOP_SPEED, EDGE * cruise);
+    if (speed <= s.predatorSpeed * 1.02) return;
+    this.store.event(s.generation, 'predator-speed', { from: s.predatorSpeed, speed, preyCruise: cruise });
+    s.predatorSpeed = speed;
+    s.best = freshBest(s.generation); // scores before and after are not comparable
+    this.baselineCache = null;
   }
 
   async finish(): Promise<Champion> {

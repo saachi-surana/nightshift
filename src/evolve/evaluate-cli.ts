@@ -23,7 +23,7 @@ const unit: Record<Stage, (r: Report) => string> = {
   hide: (r) => `${r.meanSurvival.toFixed(2)} s survived, ${r.meanFood.toFixed(2)} food, caught ${r.caught}/${r.trials}`,
 };
 const out: Partial<Record<Stage, { reports: Record<string, Report>; champion: string; baseline: string; passed: boolean }>> = {};
-const speed = Math.max(...[...champions.values()].map((c) => c.predatorSpeed));
+const speed = (champions.get('hide') ?? champions.get('final'))?.predatorSpeed ?? 0;
 for (const stage of STAGES) {
   const base = baselineOf[stage];
   if (!champions.has(base) || !(champions.has(stage) || champions.get('final')?.stage === stage)) {
@@ -41,5 +41,22 @@ for (const stage of STAGES) {
     console.log(`  ${n.padEnd(6)} gen ${String(champions.get(n as 'gen0')!.gen).padStart(5)}  ${unit[stage](r)}${r.disqualified ? `, ${r.disqualified} disqualified` : ''}`);
   }
 }
-store.writeJson('evaluation.json', out);
+
+// Beyond the pass rule: the faster predators of the arms race, and whether sensing cover really matters.
+const final = champions.get('final');
+let race: object | undefined;
+if (final?.stage === 'hide' && champions.has('hide')) {
+  const at = (genome: Champion['genome'], predatorSpeed: number, muteCover: boolean): Promise<Report> =>
+    heldOut((jobs) => pool.run(jobs.map((j) => ({ ...j, muteCover }))), genome, 'hide', { predatorSpeed, predator: SCRIPTED_PREDATOR });
+  const rows: Record<string, Report> = {};
+  console.log(`\narms race: the same worlds with predators at ${final.predatorSpeed.toFixed(2)} m/s instead of ${speed.toFixed(2)} m/s`);
+  for (const n of ['hunt', 'hide', 'final'] as const) {
+    const g = champions.get(n)!.genome;
+    rows[n] = await at(g, final.predatorSpeed, false);
+    rows[`${n}, cover sense off`] = await at(g, final.predatorSpeed, true);
+  }
+  for (const [n, r] of Object.entries(rows)) console.log(`  ${n.padEnd(24)} ${unit.hide(r)}, moved ${r.medianDistance.toFixed(1)} m, unseen ${(100 * r.meanHiddenShare).toFixed(0)}%`);
+  race = { speed: final.predatorSpeed, ruleSpeed: speed, rows };
+}
+store.writeJson('evaluation.json', { ...out, ...(race ? { race } : {}) });
 await pool.close();

@@ -22,6 +22,8 @@ export interface TrialOptions {
   seed: number;
   predatorSpeed?: number;
   predator?: PredatorGenome;
+  /** experiment: zero the creature's sense of where cover is, leaving the world unchanged */
+  muteCover?: boolean;
   onFrame?: (f: Frame) => void;
   /** test hook: replace the brain with fixed joint commands (-1..1) */
   control?: (tick: number, joint: number) => number;
@@ -187,7 +189,7 @@ export function runTrial(g: Genome, opt: TrialOptions): TrialResult {
         input[k + 1] = Math.tanh(predator.x - cx);
       }
       k += 2;
-      if (boulders.length) {
+      if (boulders.length && !opt.muteCover) {
         let best = Infinity;
         for (const b of boulders) if (Math.abs(b.x - cx) < Math.abs(best)) best = b.x - cx;
         input[k] = closeness(best);
