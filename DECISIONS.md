@@ -53,3 +53,12 @@ Choices made alone overnight, newest section last.
 - **Extinct families.** The fresh-genome fallback fired 90 times and newcomers took over the leading line repeatedly: 0-1601, 1560-2100, 2070-2552, 2240-15448, 15250-15584, then the final family from 15590 (founder's generation to the last best score held). The family tree now shows these families too, with the champion's own in yellow, and the page says so.
 - **The official final champion stays the final one**, although elites from generation 8,000 do better on the 200 worlds (8.8 to 9.2 s against 5.6 s). Swapping it after looking would be choosing the result.
 - `public/data` (6.6 MB) is now committed, so the viewer works from a fresh checkout.
+
+## Choosing the featured creature (rule written and committed before any scoring)
+- **Request:** choose among saved champions without evolving anything new, so the final champion's late collapse does not decide what is shown.
+- **Candidates (33):** the best creature in each saved checkpoint from 1000 to 16000 in steps of 500 (a checkpoint at N holds the best of generation N - 1), the generation 10,050 champion and the final champion.
+- **Generation 10,050** was saved only as a recording. Its genome was recovered by replaying the recorded generations 10,000 to 10,050 from the saved checkpoint in a scratch folder. All 51 rows of metrics and the recording came out identical to the overnight ones. No new generation was made and `runs/main` was not touched.
+- **Selection:** highest mean survival on 200 seeds, 0xa0000000 + 7919 i. A tie goes to the earlier entry.
+- **Score:** only the winner, the winner with its cover sense off, the walk champion and the hunt champion, on 200 other seeds, 0xb0000000 + 7919 i. Neither set was used before.
+- **Predator:** the scripted chaser at the arms race's 5.27 m/s, as in the earlier race table. A disqualified trial counts as 0 s. Intervals are 95% Student t; differences are paired by world.
+- `src/eval` is unchanged. Command: `npm run pick`.

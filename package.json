@@ -6,6 +6,7 @@
   "scripts": {
     "evolve": "node src/evolve/cli.ts",
     "evaluate": "node src/evolve/evaluate-cli.ts",
+    "pick": "node src/evolve/pick-cli.ts",
     "export": "node src/evolve/export-cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
