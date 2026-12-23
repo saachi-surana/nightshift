@@ -3,4 +3,3 @@ dist/
 runs/
 *.log
 .DS_Store
-public/data/

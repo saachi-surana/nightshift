@@ -32,6 +32,7 @@ export type ReplayInfo = Pick<Replay, 'gen' | 'id' | 'stage' | 'species' | 'fitn
 export type Body = [number, number, number, number, number, number][];
 /** the arms race is the hide world again, with evolving and faster predators */
 export type Phase = Stage | 'race';
+export interface Ancestor { id: number; gen: number; body: Body }
 export interface NightIndex {
   run: string;
   generations: number;
@@ -46,7 +47,9 @@ export interface NightIndex {
     championId: number;
     isFinal: boolean;
     crossings: number;
-    line: { id: number; gen: number; body: Body }[];
+    line: Ancestor[];
+    /** families that led earlier in the night and died out, oldest first */
+    lost: Ancestor[][];
     branches: { id: number; born: number; from: number; rooted: boolean; to: number; length: number }[];
   };
   predatorSpeed: number;

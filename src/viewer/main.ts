@@ -36,14 +36,14 @@ async function start(d: NightIndex): Promise<void> {
   let frame = 0, playing = !calm.matches, hold = 0, request = 0;
   let tour: { clips: number[]; at: number; left: number } | null = null;
 
-  const timeline = new Timeline(d, (i) => {
-    const a = d.tree.line[i]!;
+  const timeline = new Timeline(d, (a, lost) => {
+    const who = lost ? `Creature ${num(a.id)}, from a family that later died out,` : `Ancestor ${num(a.id)}`;
     endTour();
     const at = nearest(a.gen);
     const r = list[at]!;
     $('ancestor').textContent = r.id === a.id
-      ? `Ancestor ${num(a.id)}, born in generation ${num(a.gen)}. This recording shows that very creature, filmed in generation ${num(r.gen)}.`
-      : `Ancestor ${num(a.id)} was born in generation ${num(a.gen)}. Now showing the nearest saved recording, the champion of generation ${num(r.gen)}.`;
+      ? `${who} was born in generation ${num(a.gen)}. This recording shows that very creature, filmed in generation ${num(r.gen)}.`
+      : `${who} was born in generation ${num(a.gen)}. Now showing the nearest saved recording, the champion of generation ${num(r.gen)}.`;
     void show(at);
   });
 
@@ -169,6 +169,7 @@ async function start(d: NightIndex): Promise<void> {
   });
   setPlaying(playing);
   results(d);
+  family(d);
   const asked = Number(new URLSearchParams(location.search).get('gen') ?? NaN);
   await show(Number.isFinite(asked) ? nearest(asked) : list.length - 1);
   if (calm.matches && shown) {
@@ -179,6 +180,15 @@ async function start(d: NightIndex): Promise<void> {
   await document.fonts.ready;
   layoutAll();
   requestAnimationFrame(tick);
+}
+
+/** Says plainly when the final champion does not descend from generation 0. */
+function family(d: NightIndex): void {
+  const from = d.tree.line[0]!.gen, before = d.tree.lost;
+  $('family').textContent = from === 0
+    ? 'The champion descends from generation 0. Select an ancestor to see it.'
+    : `The champion's family, in yellow, began in generation ${num(from)} from a random newcomer. `
+      + `${before.length === 1 ? 'The family' : `The ${before.length} families`} that led before it died out. Select a creature to see it.`;
 }
 
 function results(d: NightIndex): void {

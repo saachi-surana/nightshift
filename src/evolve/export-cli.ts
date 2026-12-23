@@ -63,10 +63,28 @@ const line: Birth[] = [];
 for (let b = births.get(rootId); b; b = births.get(b.p[0] ?? -1)) line.push(b);
 line.reverse();
 const onLine = new Map(line.map((b) => [b.id, b]));
+
+// Families that led before the champion's own and died out, back to generation 0. Each is drawn as the
+// ancestry (first parent) of its last member to hold the best score. Parents always have smaller ids.
+const founder = new Map<number, number>();
+for (const id of [...births.keys()].sort((a, b) => a - b)) founder.set(id, founder.get(births.get(id)!.p[0] ?? -1) ?? id);
+const lost: Birth[][] = [];
+for (let first = line[0]!; first.gen > 0;) {
+  const last = metrics.findLast((m) => {
+    const f = founder.get(m.id);
+    return f !== undefined && births.get(f)!.gen < first.gen;
+  });
+  if (!last) break;
+  const chain: Birth[] = [];
+  for (let b = births.get(last.id); b; b = births.get(b.p[0] ?? -1)) chain.push(b);
+  lost.unshift(chain.reverse());
+  first = chain[0]!;
+}
+const wanted = new Set([line, ...lost].flat().map((b) => b.id));
 const bodies = new Map<number, Body>();
 for (const l of readLines(join(dir, 'lineage.jsonl'))) {
   const b = parse<Birth & { b: Body }>(l);
-  if (b && onLine.has(b.id)) bodies.set(b.id, b.b);
+  if (b && wanted.has(b.id)) bodies.set(b.id, b.b);
 }
 const branches: NightIndex['tree']['branches'] = [];
 for (const b of line) {
@@ -82,6 +100,7 @@ for (const b of line) {
   if (first) branches.push({ id: mate, born: births.get(mate)!.gen, from: from ? from.gen : first.gen, rooted: !!from, to: b.gen, length: chain.length });
 }
 branches.sort((a, b) => b.to - b.from - (a.to - a.from));
+const ancestor = (b: Birth): { id: number; gen: number; body: Body } => ({ id: b.id, gen: b.gen, body: bodies.get(b.id)! });
 const champ = (n: string): Champion | null => json(`champions/${n}.json`);
 const index: NightIndex = {
   run: values.run!, generations: metrics.length, finished: !!final,
@@ -89,11 +108,11 @@ const index: NightIndex = {
   stages, chart, replays, scenes: json('scenes.json')!,
   tree: {
     championId: rootId, isFinal: !!final, crossings: branches.length,
-    line: line.map((b) => ({ id: b.id, gen: b.gen, body: bodies.get(b.id)! })), branches: branches.slice(0, 30),
+    line: line.map(ancestor), lost: lost.map((l) => l.map(ancestor)), branches: branches.slice(0, 30),
   },
   predatorSpeed: champ('final')?.predatorSpeed ?? 0,
   evaluation: json('evaluation.json'),
 };
 writeFileSync(join(out, 'index.json'), JSON.stringify(index));
-console.log(`exported ${replays.length} replays, ${(bytes / 1e6).toFixed(1)} MB, ${metrics.length} generations, ${line.length} ancestors`);
+console.log(`exported ${replays.length} replays, ${(bytes / 1e6).toFixed(1)} MB, ${metrics.length} generations, ${line.length} ancestors, earlier families: ${lost.map((l) => `${l[0]!.gen}-${l.at(-1)!.gen}`).join(', ') || 'none'}`);
 if (bytes > 100e6) throw new Error('replay data is over 100 MB');

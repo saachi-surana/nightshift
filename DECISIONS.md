@@ -46,3 +46,10 @@ Choices made alone overnight, newest section last.
 - **Fitness jumps at 706 and 1,491** were replayed on 20 worlds: no disqualifications, normal heights (about 2 m) and speeds. Not exploits. Both were large relative jumps from a low score in a hard terrain block.
 - **Jump audit.** Every champion saved because of a sudden fitness jump up to gen 4,730 (26 of them) was rerun on 20 validation worlds: highest point 2.01 m, fastest body part 10.8 m/s, none disqualified. No physics exploit found; the jumps follow the change of training terrain every 10 generations.
 - **Evaluator dry run (06:08).** Ran on a copy with a stand-in final champion, so the real one's held-out score was not seen early. It reproduced the logged walk, hunt and hide numbers exactly. It also showed the walk champion surviving 11.34 s in the hide test against the hide champion's 13.28 s: the hide pass is mostly locomotion, and the report must say so.
+
+## M5: wrap up
+- **Jump audit, complete:** all 50 jump champions rerun on 20 validation worlds: highest point 2.75 m, fastest part 13.1 m/s, none disqualified.
+- **Is it really hiding?** Final champion on 200 fresh worlds (0x90000000+, never used for selection or official scores), predators at 5.27 m/s, survival in seconds: intact 5.61, cover sense off 2.63, cover direction flipped 2.39, predator sense off 5.97, food off 6.42, clock off 6.39, tilt off 2.96, velocity off 5.16, contact off 5.78, motors still 2.07. Standard error is 0.2 to 0.55.
+- **Extinct families.** The fresh-genome fallback fired 90 times and newcomers took over the leading line repeatedly: 0-1601, 1560-2100, 2070-2552, 2240-15448, 15250-15584, then the final family from 15590 (founder's generation to the last best score held). The family tree now shows these families too, with the champion's own in yellow, and the page says so.
+- **The official final champion stays the final one**, although elites from generation 8,000 do better on the 200 worlds (8.8 to 9.2 s against 5.6 s). Swapping it after looking would be choosing the result.
+- `public/data` (6.6 MB) is now committed, so the viewer works from a fresh checkout.
