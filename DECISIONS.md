@@ -31,3 +31,8 @@ Choices made alone overnight, newest section last.
 ## M3: long run
 - About 2 s per walking generation and 2 to 3.5 s for the 20 s stages, so 5,000 generations fit in 6.5 hours at the full population of 128 and full trial length. No reduction needed.
 - **Node crash:** the first launch died within seconds with exit 132 (illegal instruction inside Node/V8, no error from this code). Three identical reruns were fine, so it is intermittent. `scripts/night.sh` restarts from the last checkpoint after any crash; resuming is exact, so results are unaffected.
+- **Bug found 5 minutes into the run:** comparing with an initial best of `-Infinity` produced NaN, so improvements and records were never registered and the "flat fitness" fallback fired at generation 170 while fitness was rising. Fixed, regression test added, run restarted from generation 0.
+
+## M4: viewer
+- Canvas 2D. The fitness chart, scrubber and family tree share one time axis. Stage widths follow the square root of their length so a short stage stays readable.
+- Replays are all filmed in one fixed world per stage (its own seeds, used for nothing else), so any two generations can be compared and the generation 0 ghost runs on the same ground.

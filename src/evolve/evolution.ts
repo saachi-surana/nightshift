@@ -56,6 +56,10 @@ export function initialState(runSeed: number, size: number): State {
   };
 }
 
+/** Is v a real improvement on the old best? The first value always is (-Infinity needs its own case: -Inf + Inf is NaN). */
+export const improves = (v: number, old: number, margin: number): boolean =>
+  !Number.isFinite(old) || v > old + Math.max(0.02 * Math.abs(old), margin);
+
 export const seedsFor = (s: State): number[] => trainingSeeds(s.runSeed, s.generation);
 
 /** Assign every genome to the first species whose representative it resembles. */
@@ -122,7 +126,7 @@ export function breed(s: State, fitness: readonly number[]): Summary {
   if (s.generation % 10 === 9) {
     const avg = s.best.blockSum / 10;
     s.best.blockSum = 0;
-    if (avg > s.best.blockBest + Math.max(0.02 * Math.abs(s.best.blockBest), 1e-3)) {
+    if (improves(avg, s.best.blockBest, 1e-3)) {
       s.best.blockBest = avg;
       s.best.improvedAt = s.generation;
     }

@@ -46,6 +46,16 @@ describe('evolution', () => {
     expect(s.population).toHaveLength(40);
     for (let e = 0; e < ELITES; e++) expect(s.population[e]).toEqual(before[order[e]!]);
   });
+  it('only shakes the population up when fitness really is flat', () => {
+    const injections = (score: (gen: number) => number): number => {
+      const s = initialState(3, 8);
+      let n = 0;
+      for (let g = 0; g < 200; g++) n += breed(s, s.population.map((_, i) => score(g) - i)).injected;
+      return n;
+    };
+    expect(injections((g) => 5 + g)).toBe(0);
+    expect(injections(() => 5)).toBe(2);
+  });
   it('mutation respects every limit, however often it is applied', () => {
     const rng = new Rng(1);
     for (let k = 0; k < 10; k++) {

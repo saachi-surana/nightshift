@@ -3,7 +3,7 @@ import { mean, scoreCreature } from '../eval/scoring.ts';
 import { TERRAINS_PER_SCORE, trainingSeeds, VALIDATION_SEEDS } from '../eval/seeds.ts';
 import { Rng } from '../sim/rng.ts';
 import { type Genome, type PredatorGenome, SCRIPTED_PREDATOR, STAGES, type Stage } from '../sim/types.ts';
-import { breed, breedPredators, ELITES, freshBest, initialState, mutatePredator, seedsFor, type State } from './evolution.ts';
+import { breed, breedPredators, ELITES, freshBest, improves, initialState, mutatePredator, seedsFor, type State } from './evolution.ts';
 import { film, filmScene } from './replay.ts';
 import type { Store } from './store.ts';
 
@@ -115,8 +115,8 @@ export class Runner {
     const top = population[sum.order[0]!]!;
     const species = sum.speciesOf[sum.order[0]!]!;
     this.lastSpecies = new Map(population.map((g, i) => [g.id, sum.speciesOf[i]!]));
-    const record = sum.best > s.best.stageRecord + Math.max(0.02 * Math.abs(s.best.stageRecord), 0.05);
-    if (sum.best > s.best.stageRecord) s.best.stageRecord = record ? sum.best : s.best.stageRecord;
+    const record = improves(sum.best, s.best.stageRecord, 0.05);
+    if (record) s.best.stageRecord = sum.best;
     const tags = [...(isMilestone(gen) ? ['milestone'] : []), ...(record ? ['record'] : []), ...(gen === s.stageStart ? ['stage-start'] : [])];
     if (gen === 0) await this.saveGenerationZero(top, species);
     const jump = Number.isFinite(previous) && sum.best > 3 * Math.max(previous, 1) && gen > s.stageStart;

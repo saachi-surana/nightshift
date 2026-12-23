@@ -52,7 +52,7 @@ tbody th { font-weight: 500; }
   .stage { height: 62vh; }
   .caption { max-width: none; right: 1rem; }
   .caption p { font-size: 1.05rem; max-width: 21rem; }
-  .tally { top: auto; bottom: 41%; font-size: 1.05rem; }
+  .tally { top: 7.4rem; right: auto; left: 1rem; text-align: left; font-size: 1.05rem; }
   .controls { gap: 0.3rem 1rem; }
   table, tbody, tr, td, th { display: block; }
   thead { display: none; }
