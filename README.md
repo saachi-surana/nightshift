@@ -77,3 +77,7 @@ Each stage's champion was tested on 20 held-out worlds against the champion befo
 - `src/eval`: scoring and held-out worlds, locked before the long run
 - `src/viewer`: the web page
 - `public/data`: the recordings it plays
+
+## License
+
+[MIT](LICENSE), copyright 2026 Saachi Surana.
