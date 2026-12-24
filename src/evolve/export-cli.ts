@@ -12,7 +12,7 @@ import type { Champion } from './runner.ts';
 /**
  * Copies a run's recordings into public/data and writes the index the viewer reads. Changes no numbers.
  * The creature chosen by `npm run pick`, if any, is filmed in the
- * scoring world where its survival is closest to its own mean; how it does in the usual filming world is recorded too.
+ * two scoring worlds chosen there; how it does in the usual filming world is recorded too.
  */
 const { values } = parseArgs({ options: { run: { type: 'string', default: 'main' } } });
 const dir = `runs/${values.run}`, out = 'public/data';
@@ -43,26 +43,35 @@ for (const f of readdirSync(join(dir, 'replays')).filter((x) => x.endsWith('.jso
 }
 
 const final = json<Champion>('champions/final.json');
-const featured = json<{ gen: number; genome: Genome; predatorSpeed: number; seed: number }>('champions/featured.json');
+const featured = json<{ gen: number; genome: Genome; predatorSpeed: number; clips: { kind: 'caught' | 'survived'; seed: number; world: number; survival: number; count: number; trials: number }[] }>('champions/featured.json');
 let star: NightIndex['featured'] = null;
 if (featured) {
   await initPhysics();
   const m = metrics.find((x) => x.gen === featured.gen)!;
   if (m.id !== featured.genome.id) throw new Error('the featured creature was not the champion of its generation');
   const zero = json<Champion>('champions/gen0.json')!;
-  const threat = { predatorSpeed: featured.predatorSpeed, predator: SCRIPTED_PREDATOR }, there = { ...threat, seed: featured.seed };
-  const meta = { gen: m.gen, species: m.species, fitness: m.best, tags: ['featured'] };
-  const clips: [string, Replay][] = [
-    [`${String(m.gen).padStart(6, '0')}-hide-featured.json`, film(featured.genome, 'hide', meta, there)],
-    ['000000-hide-featured-ghost.json', film(zero.genome, 'hide', { gen: 0, species: zero.species, fitness: 0, tags: ['ghost', 'featured'] }, there)],
-  ];
-  for (const [file, r] of clips) {
+  const threat = { predatorSpeed: featured.predatorSpeed, predator: SCRIPTED_PREDATOR };
+  const save = (file: string, r: Replay): string => {
     const text = JSON.stringify(r);
     bytes += text.length;
     writeFileSync(join(out, 'replays', file), text);
     replays.push({ file, gen: r.gen, id: r.id, stage: r.stage, species: r.species, fitness: r.fitness, tags: r.tags, result: r.result });
-  }
-  star = { scene: filmScene('hide', featured.seed), usual: film(featured.genome, 'hide', meta, threat).result };
+    return file;
+  };
+  const meta = (kind: string): Pick<Replay, 'gen' | 'species' | 'fitness' | 'tags'> => ({ gen: m.gen, species: m.species, fitness: m.best, tags: ['featured', kind] });
+  star = {
+    clips: featured.clips.map((c) => {
+      const there = { ...threat, seed: c.seed };
+      const r = film(featured.genome, 'hide', meta(c.kind), there);
+      if (r.result.caught !== (c.kind === 'caught') || Math.abs(r.result.survival - c.survival) > 0.006) throw new Error(`the ${c.kind} clip does not match its scored run`);
+      return {
+        kind: c.kind, count: c.count, trials: c.trials, world: c.world, scene: filmScene('hide', c.seed),
+        file: save(`${String(m.gen).padStart(6, '0')}-hide-featured-${c.kind}.json`, r),
+        ghost: save(`000000-hide-featured-${c.kind}-ghost.json`, film(zero.genome, 'hide', { gen: 0, species: zero.species, fitness: 0, tags: ['ghost', 'featured'] }, there)),
+      };
+    }),
+    usual: film(featured.genome, 'hide', meta('usual'), threat).result,
+  };
   replays.sort((a, b) => (a.file < b.file ? -1 : 1));
 }
 

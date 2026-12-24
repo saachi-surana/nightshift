@@ -25,6 +25,8 @@ Chosen as the best of 33 saved champions (every 500 generations from 1,000 to 16
 | Walk champion | 2.83 s | 2.37 to 3.28 | 195/200 |
 | Hunt champion | 2.19 s | 1.92 to 2.46 | 198/200 |
 
+The 9.21 s mean hides a split: in the 140 caught runs the median survival is **2.82 s**, and in the other 60 it lasts the full 20 s. The viewer shows one clip of each, chosen by a rule stated on the page.
+
 Sensing cover is worth 3.5 s (2.3 to 4.7, same worlds). The winner is clearly better than both baselines, but not clearly the best of the 33: it led the choice with 8.20 s, against 8.13 s and 8.02 s for the next two. The final champion got 5.74 s there.
 
 Its family began with one random newcomer in generation 2,240, not with generation 0. All 12,269 of its ancestors lead back to that newcomer.

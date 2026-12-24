@@ -63,17 +63,28 @@ const scores = Object.fromEntries(rows.map((r, i) => [r.name, {
 const gap = (i: number): ReturnType<typeof interval> => interval(by[0]!.map((t, k) => survival(t) - survival(by[i]![k]!)));
 const differences = { 'winner - cover sense off': gap(1), 'winner - walk': gap(2), 'winner - hunt': gap(3) };
 
-// for filming: the scoring world where the winner's survival is closest to its own mean, so the clip is typical
-const own = by[0]!.map(survival), m = mean(own);
-let typical = 0;
-own.forEach((v, i) => { if (Math.abs(v - m) < Math.abs(own[typical]! - m)) typical = i; });
-const typicalSeed = SCORE_SEEDS[typical]!;
+// Two clips for the viewer, chosen by rule: the caught run whose survival is closest to the median of the caught
+// runs (a tie goes to the earlier seed), and the first world in seed order that the winner survives to the end.
+const own = by[0]!;
+const middle = (v: number[]): number => {
+  const s = [...v].sort((a, b) => a - b), h = s.length >> 1;
+  return s.length % 2 ? s[h]! : (s[h - 1]! + s[h]!) / 2;
+};
+const caught = own.flatMap((t, i) => (t.caught ? [i] : [])), survived = own.flatMap((t, i) => (!t.caught && !t.disqualified ? [i] : []));
+if (!caught.length || !survived.length) throw new Error('the winner needs at least one caught and one survived run');
+const medianCaught = middle(caught.map((i) => own[i]!.survival));
+const off = (i: number): number => Math.abs(own[i]!.survival - medianCaught);
+const typical = caught.reduce((a, b) => (off(b) < off(a) - 1e-9 ? b : a));
+const clip = (kind: 'caught' | 'survived', i: number, count: number): object => ({ kind, seed: SCORE_SEEDS[i]!, world: i + 1, survival: own[i]!.survival, count, trials: N });
+const clips = [clip('caught', typical, caught.length), clip('survived', survived[0]!, survived.length)];
 
-store.writeJson('pick.json', { predatorSpeed, trials: N, winner: { name: winner.name, gen: winner.gen, id: winner.genome.id }, selection, scores, differences });
-store.writeJson('champions/featured.json', { gen: winner.gen, genome: winner.genome, predatorSpeed, seed: typicalSeed });
+store.writeJson('pick.json', { predatorSpeed, trials: N, winner: { name: winner.name, gen: winner.gen, id: winner.genome.id }, selection, scores, differences, medianCaught });
+store.writeJson('champions/featured.json', { gen: winner.gen, genome: winner.genome, predatorSpeed, clips });
 const show = (r: { mean: number; low: number; high: number }): string => `${r.mean.toFixed(2)} s  [${r.low.toFixed(2)}, ${r.high.toFixed(2)}]`;
 console.log(`selection, ${N} worlds, predators at ${predatorSpeed.toFixed(2)} m/s`);
 for (const s of [...selection].sort((a, b) => b.mean - a.mean)) console.log(`  ${s.name.padEnd(18)} id ${String(s.id).padEnd(8)} ${show(s)}`);
 console.log(`\nwinner: ${winner.name}. Scores on ${N} other worlds, mean survival and 95% interval`);
 for (const [n, r] of Object.entries(scores)) console.log(`  ${n.padEnd(24)} ${show(r)}, caught ${r.caught}/${N}, food ${r.food.toFixed(2)}, disqualified ${r.disqualified}`);
 for (const [n, r] of Object.entries(differences)) console.log(`  ${n.padEnd(24)} ${show(r)}`);
+console.log(`  median survival of the winner's ${caught.length} caught runs: ${medianCaught.toFixed(3)} s`);
+for (const c of clips) console.log(`  clip ${JSON.stringify(c)}`);

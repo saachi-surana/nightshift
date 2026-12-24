@@ -54,12 +54,17 @@ export interface NightIndex {
     branches: { id: number; born: number; from: number; rooted: boolean; to: number; length: number }[];
   };
   predatorSpeed: number;
-  /** the world the featured creature was filmed in, and its result in the usual filming world */
-  featured: null | { scene: SceneData; usual: Replay['result'] };
+  /** the featured creature's clips, each in its own scoring world, and its result in the usual filming world */
+  featured: null | {
+    clips: { kind: 'caught' | 'survived'; file: string; ghost: string; count: number; trials: number; world: number; scene: SceneData }[];
+    usual: Replay['result'];
+  };
   /** written by `npm run pick` */
   pick: null | {
     predatorSpeed: number; trials: number; winner: { name: string; gen: number; id: number };
     selection: { name: string; gen: number; id: number; mean: number; low: number; high: number }[];
+    /** median survival of the winner's caught runs, in seconds */
+    medianCaught: number;
     scores: Record<string, { mean: number; low: number; high: number; caught: number; trials: number }>;
   };
   evaluation: null | Partial<Record<Stage, {

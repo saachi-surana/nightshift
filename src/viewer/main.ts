@@ -31,18 +31,29 @@ async function start(d: NightIndex): Promise<void> {
   const view = new SceneView($<HTMLCanvasElement>('scene'));
   const list = d.replays.filter((r) => !r.tags.includes('ghost'));
   const ghosts = Object.fromEntries(d.stages.map(({ stage }) => [stage, d.replays.find((r) => r.gen === 0 && r.stage === stage && !r.tags.includes('featured'))]));
-  const starGhost = d.replays.find((r) => r.tags.includes('ghost') && r.tags.includes('featured'));
   const scrub = $<HTMLInputElement>('scrub'), needle = $('needle');
-  const star = list.find((r) => r.tags.includes('featured'));
-  const home = star ? list.indexOf(star) : list.length - 1;
+  const stars = (d.featured?.clips ?? []).map((c) => ({ ...c, at: list.findIndex((r) => r.file === c.file), label: `${c.kind} (${c.count} of ${c.trials})` }));
+  const starOf = (file: string): (typeof stars)[number] | undefined => stars.find((c) => c.file === file);
+  const home = stars[0]?.at ?? list.length - 1;
   let current = home, shown: Frames | null = null, ghost: Frames | null = null;
+  let scene = d.scenes[list[home]!.stage];
   let frame = 0, playing = !calm.matches, hold = 0, request = 0;
   let tour: { clips: number[]; at: number; left: number } | null = null;
 
+  $('stars').hidden = !stars.length;
+  const starButtons = stars.map((c) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = c.label;
+    b.addEventListener('click', () => showStar(c.at));
+    $('stars').append(b);
+    return b;
+  });
+
   const timeline = new Timeline(d, (a, kin) => {
     endTour();
-    if (star && a.id === star.id) {
-      showStar();
+    if (stars.length && a.id === list[home]!.id) {
+      showStar(home);
       return;
     }
     const at = nearest(a.gen), r = list[at]!;
@@ -53,10 +64,10 @@ async function start(d: NightIndex): Promise<void> {
       : `Now showing the nearest saved recording, the champion of generation ${num(r.gen)}.`);
     void show(at);
   });
-  function showStar(): void {
+  function showStar(at: number): void {
     endTour();
-    $('ancestor').textContent = `This is the featured creature, number ${num(star!.id)}, born in generation ${num(d.tree.line.at(-1)!.gen)}.${filmed(d)}`;
-    void show(home);
+    $('ancestor').textContent = `This is the featured creature, number ${num(list[at]!.id)}, born in generation ${num(d.tree.line.at(-1)!.gen)}.`;
+    void show(at);
   }
 
   const raceFrom = d.stages.find((s) => s.phase === 'race')?.from ?? Infinity;
@@ -74,16 +85,18 @@ async function start(d: NightIndex): Promise<void> {
     scrub.setAttribute('aria-valuetext', `Generation ${r.gen}, ${r.stage} stage`);
     timeline.needle(needle, r.gen);
     try {
-      const g = r === star ? starGhost : ghosts[r.stage];
-      const [f, z] = await Promise.all([loadReplay(r.file), g ? loadReplay(g.file) : null]);
+      const own = starOf(r.file), g = own?.ghost ?? ghosts[r.stage]?.file;
+      const [f, z] = await Promise.all([loadReplay(r.file), g ? loadReplay(g) : null]);
       if (mine !== request) return;
       shown = f;
       ghost = z;
+      scene = own?.scene ?? d.scenes[r.stage];
       frame = 0;
       hold = 0;
       view.cut(f, 0);
+      stars.forEach((c, k) => starButtons[k]!.setAttribute('aria-pressed', String(c === own)));
       $('title').textContent = `Generation ${num(r.gen)}`;
-      const text = r === star ? story(r, true).replace('The predators evolve too.', 'The featured creature.') : story(r, r.gen >= raceFrom);
+      const text = own ? `Featured creature: ${own.label}, ${r.result.caught ? `after ${r.result.survival.toFixed(1)} seconds` : `all ${LIMIT.hide} seconds`}, ${r.result.food} ${r.result.food === 1 ? 'firefly' : 'fireflies'} eaten.` : story(r, r.gen >= raceFrom);
       $('story').textContent = text;
       $('scene').setAttribute('aria-label', `Generation ${r.gen}. ${text}`);
       paint(0, 0);
@@ -101,8 +114,8 @@ async function start(d: NightIndex): Promise<void> {
     $('tour').textContent = 'Play the whole night';
   }
   function startTour(): void {
-    // evenly spaced along the timeline, plus the first recording of each stage, the featured creature and the final champion
-    const picks = new Set<number>([0, home, list.length - 1]);
+    // evenly spaced along the timeline, plus the first recording of each stage, both clips of the featured creature and the final champion
+    const picks = new Set<number>([0, ...stars.map((c) => c.at), list.length - 1]);
     for (const s of d.stages) picks.add(list.findIndex((r) => r.gen >= s.from));
     for (let k = 0; k < TOUR_CLIPS; k++) picks.add(nearest(timeline.axis.from(k / (TOUR_CLIPS - 1))));
     const clips = [...picks].sort((a, b) => a - b);
@@ -119,7 +132,7 @@ async function start(d: NightIndex): Promise<void> {
     const wantGhost = $<HTMLInputElement>('ghost').checked;
     view.showBrain = $<HTMLInputElement>('brain').checked;
     view.still = calm.matches;
-    view.draw(shown, frame, shown.r.tags.includes('featured') ? d.featured!.scene : d.scenes[shown.r.stage], wantGhost ? ghost : null, time, dt);
+    view.draw(shown, frame, scene, wantGhost ? ghost : null, time, dt);
     const i = Math.min(shown.r.frames - 1, Math.floor(frame)), { stage } = shown.r;
     const eaten = Math.max(0, shown.r.food.filter((x) => x[0] <= i).length - 1);
     const secs = `${(i / 30).toFixed(1)} s`;
@@ -166,8 +179,6 @@ async function start(d: NightIndex): Promise<void> {
   layoutAll();
   new ResizeObserver(layoutAll).observe($('chart'));
   for (const id of ['ghost', 'brain']) $(id).addEventListener('change', () => paint(0, 0));
-  $('star').hidden = !star;
-  $('star').addEventListener('click', showStar);
   $('play').addEventListener('click', () => setPlaying(!playing));
   $('tour').addEventListener('click', () => (tour ? endTour() : startTour()));
   scrub.addEventListener('input', () => {
@@ -185,7 +196,8 @@ async function start(d: NightIndex): Promise<void> {
   setPlaying(playing);
   results(d);
   family(d);
-  if (star && !new URLSearchParams(location.search).has('gen')) $('ancestor').textContent = filmed(d).trim();
+  $('rule').hidden = !stars.length;
+  if (stars.length) $('rule').textContent = filmed(d);
   const asked = Number(new URLSearchParams(location.search).get('gen') ?? NaN);
   await show(Number.isFinite(asked) ? nearest(asked) : home);
   if (calm.matches && shown) {
@@ -198,9 +210,14 @@ async function start(d: NightIndex): Promise<void> {
   requestAnimationFrame(tick);
 }
 
+/** The rule that chose the two clips, and what happens in the world every other clip uses. */
 function filmed(d: NightIndex): string {
-  const u = d.featured!.usual;
-  return ` This clip shows a typical world for it, the one where its survival is closest to its average. In the world used for all other clips it ${u.caught ? `is caught after ${u.survival.toFixed(1)} seconds` : 'survives all 20 seconds'}.`;
+  const { clips, usual: u } = d.featured!, median = d.pick!.medianCaught;
+  const caught = clips.find((c) => c.kind === 'caught')!, survived = clips.find((c) => c.kind === 'survived')!;
+  return `Both clips of the featured creature come from its ${caught.trials} scoring worlds and were chosen by rule. `
+    + `Caught: the run whose survival is closest to the median of its ${caught.count} caught runs, ${median.toFixed(1)} seconds. `
+    + `Survived: the first world, in seed order, where it lasts the full ${LIMIT.hide} seconds, world ${survived.world}. `
+    + `In the world used for all other clips it ${u.caught ? `is caught after ${u.survival.toFixed(1)} seconds` : `survives all ${LIMIT.hide} seconds`}.`;
 }
 
 /** Says plainly where the family really began, which need not be generation 0. */

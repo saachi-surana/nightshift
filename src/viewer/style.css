@@ -24,6 +24,9 @@ h1 { margin: 0; font-weight: 300; font-size: clamp(2.1rem, 5vw, 3.6rem); line-he
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.4rem; padding: 1rem clamp(1rem, 4vw, 3rem) 0.4rem; }
 button { font: inherit; font-weight: 500; color: var(--bone); background: none; border: 1px solid var(--moss); border-radius: 2rem; padding: 0.4rem 1.1rem; min-height: 44px; cursor: pointer; }
 button:hover { border-color: var(--mist); }
+button[aria-pressed='true'] { border-color: var(--firefly); color: var(--firefly); }
+.stars { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
+.stars[hidden] { display: none; }
 button.primary { background: var(--firefly); border-color: var(--firefly); color: #1d1a08; }
 label { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; }
 input[type='checkbox'] { accent-color: var(--firefly); width: 1.1rem; height: 1.1rem; margin: 0; }
